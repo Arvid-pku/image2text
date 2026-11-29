@@ -1,46 +1,68 @@
-# ASCII Art Installation
+# Vision2Text
 
-Transform images into interactive, living ASCII art.
+A picture redrawn in characters. Vision2Text turns an image, a video or your
+camera into animated ASCII art in the browser, lets you disturb it with the
+pointer, and saves the result as PNG, text, an animated GIF or a video.
+Everything runs locally in the page; nothing is uploaded.
 
-## Features
+Live: https://arvid-pku.github.io/image2text/
 
-- **Image to ASCII conversion** - Upload any image and watch it transform into dynamic text art
-- **Interactive effects** - Wind, Ripple, Magnetic, Glitch, Smear, and Chaos modes
-- **Character sets** - Toggle between Unicode blocks and ASCII letters
-- **Density modes** - Standard, HD, and Minimal for different performance/quality tradeoffs
-- **Export** - Save as PNG (2x resolution) or plain text
-- **Gallery** - Load multiple images and navigate with wave reveal transitions
-- **Mobile support** - Touch gestures and optimized performance
+## Using it
 
-## Usage
+- **Open** an image or a video with the buttons at the top, drag a file onto
+  the page, or paste an image (Ctrl/Cmd+V). **Camera** shows your webcam live.
+- **Effect** chooses how the art reacts to the pointer: Still, Ripple
+  (characters part like water), Magnetic (pulled in; pressed, pushed away),
+  Wind (follows your movement), Glitch (click to scramble), Smear (drag like wet
+  paint) and Chaos (several at once). With reduced motion set in the system,
+  the page starts in Still.
+- **Characters** switches between letters and block shades; **Detail** sets the
+  number of characters (1,500 to 16,000); **Colour**, **Drift** (characters wander
+  when left alone) and **Sound** are on/off.
+- Several images form a gallery: Previous / Next, or the arrow keys.
+- For video: Space plays and pauses, the arrow keys jump 5 seconds.
+- **Save**: PNG image (2x), text file, copy as text, animated GIF (3 s of an
+  image, up to 6 s of a video) or video (MP4 where the browser can record it,
+  otherwise WebM; 4 s of an image or the whole clip up to 60 s).
 
-1. Click "New" to upload an image
-2. Interact with the canvas - hover, click, drag
-3. Use the mode selector at the bottom to change effects
-4. Toggle Sound, Color, Drift, Character set, and Density
-5. Navigate between images with arrow keys or swipe
-6. Click "Save" to export as PNG or text
+## How the conversion works
+
+1. The image is decoded and reduced to at most 2048 px by repeated halving
+   (area averaging, no nearest-neighbour sampling).
+2. Each character cell is the mean of 2 x 4 sub-samples, averaged in linear
+   light; its lightness is CIE L*.
+3. Auto-levels stretches the 1st to 99th percentile, and a mild unsharp mask
+   keeps edges such as eyes and outlines readable.
+4. The glyph ramp is measured at start-up: every candidate glyph is rendered in
+   IBM Plex Mono and its ink coverage counted, so the ramp is ordered by real
+   density for the font in use. Cells are as wide and tall as the font's
+   character box, so the picture keeps its aspect ratio.
+5. The grid depends only on the image and the Detail setting, not on the
+   screen's pixel density; the canvas is drawn at devicePixelRatio for sharp
+   text.
+
+Videos and the camera are converted frame by frame on a small sample canvas,
+so each frame costs a few milliseconds of main-thread time.
 
 ## Development
 
 ```bash
-# Install dependencies
 npm install
-
-# Start dev server
-npm run dev
-
-# Build for production
-npm run build
+npm run dev      # development server
+npm run build    # production build in dist/
+npm run preview  # serve dist/
 ```
 
-## Tech Stack
+Pushing to `main` builds and deploys to GitHub Pages
+(`.github/workflows/deploy.yml`). The service worker (`public/sw.js`) loads
+pages network-first, so a new deploy is visible on the next load, and keeps
+hashed build files for offline use.
 
-- Vanilla JavaScript
-- HTML Canvas
-- Vite (build tool)
-- Web Audio API (sound effects)
+Code: `src/converter` (decoding, glyph measurement, grid conversion),
+`src/renderer` (canvas drawing), `src/effects` (one file per effect),
+`src/video` (video and camera input, GIF and video recording), `src/sound`,
+`src/gallery`, `src/ui`. Design notes are in `docs/plans`.
 
-## License
+## Licence
 
 MIT
