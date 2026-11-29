@@ -1,68 +1,39 @@
-import { CHARACTERS } from '../converter/characters.js'
+import { forEachInRadius, artSize } from './util.js'
 
+// A click scrambles the characters around it for a moment; they then snap
+// back to the picture.
 export class GlitchEffect {
   constructor() {
-    this.active = true
-    this.intensity = 1.0 // Can be reduced in chaos mode
-    this.glitchRadius = 60
-    this.glitchDuration = 300 // ms
-    this.activeGlitches = [] // { x, y, startTime }
+    this.active = false
+    this.intensity = 1
+    this.duration = 380
+    this.bursts = []
   }
 
-  trigger(x, y) {
-    if (!this.active) return
-    this.activeGlitches.push({
-      x,
-      y,
-      startTime: performance.now()
-    })
+  trigger(x, y, now = performance.now()) {
+    if (!this.active) return false
+    this.bursts.push({ x, y, start: now })
+    return true
   }
 
-  update(characters, dt, charWidth, charHeight, currentTime) {
-    if (!this.active) return
-
-    // Process active glitches
-    this.activeGlitches = this.activeGlitches.filter(glitch => {
-      const elapsed = currentTime - glitch.startTime
-
-      if (elapsed > this.glitchDuration) {
-        // Glitch ended, restore characters
-        characters.forEach(char => {
-          const cx = char.col * charWidth + charWidth / 2
-          const cy = char.row * charHeight + charHeight / 2
-          const dist = Math.sqrt((cx - glitch.x) ** 2 + (cy - glitch.y) ** 2)
-
-          if (dist < this.glitchRadius) {
-            char.char = char.originalChar
-          }
-        })
+  update(r, dt, p, now) {
+    if (!this.bursts.length) return
+    const radius = artSize(r) * 0.11
+    const last = r.ramp.chars.length - 1
+    this.bursts = this.bursts.filter(b => {
+      const t = (now - b.start) / this.duration
+      if (t >= 1 || !this.active) {
+        forEachInRadius(r, b.x, b.y, radius, i => { r.over[i] = -1 })
+        r.dirty = true
         return false
       }
-
-      // Glitch in progress - scramble characters
-      const progress = elapsed / this.glitchDuration
-      const intensity = (1 - progress) * this.intensity // Fade out, scaled by intensity
-
-      characters.forEach(char => {
-        const cx = char.col * charWidth + charWidth / 2
-        const cy = char.row * charHeight + charHeight / 2
-        const dist = Math.sqrt((cx - glitch.x) ** 2 + (cy - glitch.y) ** 2)
-
-        if (dist < this.glitchRadius) {
-          // Random chance to scramble based on intensity
-          if (Math.random() < intensity * 0.3) {
-            const randomIdx = Math.floor(Math.random() * CHARACTERS.length)
-            char.char = CHARACTERS[randomIdx].char
-          }
-
-          // Add jitter to position
-          char.targetX = char.col * charWidth + (Math.random() - 0.5) * intensity * 10
-          char.targetY = char.row * charHeight + (Math.random() - 0.5) * intensity * 10
-          char.disturbed = true
-          char.disturbTime = 0
-        }
+      const strength = (1 - t) * this.intensity
+      forEachInRadius(r, b.x, b.y, radius, (i, dx, dy, d, fall) => {
+        if (Math.random() < strength * 0.4) r.over[i] = 1 + ((Math.random() * last) | 0)
+        r.tx[i] += (Math.random() - 0.5) * strength * r.cw * 1.4 * fall
+        r.ty[i] += (Math.random() - 0.5) * strength * r.ch * 0.8 * fall
       })
-
+      r.dirty = true
       return true
     })
   }

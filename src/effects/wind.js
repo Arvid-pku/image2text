@@ -1,69 +1,46 @@
+// Pointer movement builds up a wind that blows the whole picture in the
+// direction of travel, with some turbulence, and slowly dies down.
 export class WindEffect {
   constructor() {
     this.active = false
-    this.intensity = 1.0
-    this.mouseX = 0
-    this.mouseY = 0
-    this.prevMouseX = 0
-    this.prevMouseY = 0
-    this.windX = 0
-    this.windY = 0
-    this.decay = 0.95 // Wind slowly dies down
+    this.intensity = 1
+    this.wx = 0
+    this.wy = 0
+    this.time = 0
   }
 
-  setMousePosition(x, y) {
-    this.prevMouseX = this.mouseX
-    this.prevMouseY = this.mouseY
-    this.mouseX = x
-    this.mouseY = y
-
-    // Add mouse movement to wind direction
-    const dx = x - this.prevMouseX
-    const dy = y - this.prevMouseY
-    this.windX += dx * 0.1
-    this.windY += dy * 0.1
-
-    // Clamp wind speed
-    const maxWind = 5
-    const windSpeed = Math.sqrt(this.windX ** 2 + this.windY ** 2)
-    if (windSpeed > maxWind) {
-      this.windX = (this.windX / windSpeed) * maxWind
-      this.windY = (this.windY / windSpeed) * maxWind
+  push(dx, dy) {
+    if (!this.active) return
+    this.wx += dx * 0.08
+    this.wy += dy * 0.08
+    const s = Math.hypot(this.wx, this.wy)
+    const max = 5
+    if (s > max) {
+      this.wx *= max / s
+      this.wy *= max / s
     }
   }
 
-  update(characters, dt, charWidth, charHeight) {
+  update(r, dt) {
     if (!this.active) {
-      this.windX = 0
-      this.windY = 0
+      this.wx = this.wy = 0
       return
     }
-
-    // Apply decay to wind
-    this.windX *= this.decay
-    this.windY *= this.decay
-
-    const windStrength = Math.sqrt(this.windX ** 2 + this.windY ** 2)
-    if (windStrength < 0.1) return
-
-    const strength = 0.3 * this.intensity
-
-    characters.forEach(char => {
-      // Add some turbulence based on position
-      const turbulence = Math.sin(char.col * 0.3 + char.row * 0.2) * 0.3
-
-      // Wind affects all characters but with slight variation
-      const offsetX = this.windX * strength * (1 + turbulence)
-      const offsetY = this.windY * strength * (1 + turbulence)
-
-      char.targetX = char.col * charWidth + offsetX * charWidth
-      char.targetY = char.row * charHeight + offsetY * charHeight
-
-      // Mark as disturbed only if significant wind
-      if (windStrength > 0.5) {
-        char.disturbed = true
-        char.disturbTime = 0
-      }
-    })
+    const f = Math.min(dt, 64) / 16.67
+    const decay = Math.pow(0.965, f)
+    this.wx *= decay
+    this.wy *= decay
+    this.time += dt / 1000
+    if (Math.hypot(this.wx, this.wy) < 0.05) return
+    const { cols, n, cw, tx, ty } = r
+    const t = this.time
+    const k = this.intensity * cw * 0.5
+    for (let i = 0; i < n; i++) {
+      const col = i % cols
+      const row = (i - col) / cols
+      const turb = 1 + 0.45 * Math.sin(col * 0.25 + row * 0.18 + t * 2)
+      tx[i] += this.wx * turb * k
+      ty[i] += this.wy * turb * k
+    }
   }
 }

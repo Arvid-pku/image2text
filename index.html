@@ -3,47 +3,98 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ASCII Art Installation</title>
-  <meta name="description" content="Interactive ASCII art installation - transform images into living text art">
-  <meta property="og:title" content="ASCII Art Installation">
-  <meta property="og:description" content="Transform images into interactive ASCII art">
+  <title>Vision2Text: pictures redrawn in text</title>
+  <meta name="description" content="Turn an image, a video or your camera into animated ASCII art in the browser. Move across the picture to disturb it, then save it as PNG, text, GIF or video.">
+  <meta property="og:title" content="Vision2Text">
+  <meta property="og:description" content="Turn an image, a video or your camera into animated ASCII art in the browser.">
   <meta property="og:image" content="https://arvid-pku.github.io/image2text/og-preview.jpg">
   <meta property="og:url" content="https://arvid-pku.github.io/image2text/">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="ASCII Art Installation">
-  <meta name="twitter:description" content="Transform images into interactive ASCII art">
+  <meta name="twitter:title" content="Vision2Text">
+  <meta name="twitter:description" content="Turn an image, a video or your camera into animated ASCII art in the browser.">
   <meta name="twitter:image" content="https://arvid-pku.github.io/image2text/og-preview.jpg">
-  <meta name="theme-color" content="#fafafa">
+  <meta name="theme-color" content="#f6f6f4">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="manifest" href="./manifest.json">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
-  <div id="app">
-    <canvas id="canvas"></canvas>
-    <input type="file" id="upload-image" accept="image/*" hidden>
-    <input type="file" id="upload-video" accept="video/*" hidden>
-    <button id="image-btn" class="upload-btn">Image</button>
-    <button id="video-btn" class="upload-btn video-btn">Video</button>
-    <button id="save-btn" class="save-btn" style="display: none;">Save</button>
-  </div>
+  <header class="top">
+    <div class="label">
+      <h1>Vision2Text</h1>
+      <p class="caption" id="caption">A picture redrawn in characters. Open, drop or paste your own image or video, then move across it.</p>
+    </div>
+    <nav class="actions" aria-label="Open and save">
+      <button type="button" id="open-image">Open image</button>
+      <button type="button" id="open-video">Open video</button>
+      <button type="button" id="camera" hidden>Camera</button>
+      <div class="save">
+        <button type="button" id="save" aria-haspopup="menu" aria-expanded="false" aria-controls="save-menu">Save</button>
+        <div class="menu" id="save-menu" role="menu" aria-label="Save as" hidden>
+          <button type="button" role="menuitem" data-format="png">PNG image</button>
+          <button type="button" role="menuitem" data-format="txt">Text file</button>
+          <button type="button" role="menuitem" data-format="copy">Copy as text</button>
+          <button type="button" role="menuitem" data-format="gif">Animated GIF</button>
+          <button type="button" role="menuitem" data-format="video">Video</button>
+        </div>
+      </div>
+    </nav>
+    <input type="file" id="image-input" accept="image/*" multiple hidden>
+    <input type="file" id="video-input" accept="video/*" hidden>
+  </header>
+
+  <main class="stage" id="stage">
+    <canvas id="canvas" role="img" aria-label="A portrait drawn in text characters"></canvas>
+    <div class="busy" id="busy" hidden>
+      <span id="busy-text">Converting</span>
+      <button type="button" id="busy-cancel" hidden>Cancel</button>
+    </div>
+    <div class="drop-veil" id="drop-veil" hidden><p>Drop to open</p></div>
+  </main>
+
+  <footer class="panel">
+    <p class="toast" id="toast" role="status" aria-live="polite"></p>
+
+    <div class="media" id="gallery-nav" hidden>
+      <button type="button" id="prev" aria-label="Previous image">Previous</button>
+      <span id="gallery-count" aria-live="polite">1 of 1</span>
+      <button type="button" id="next" aria-label="Next image">Next</button>
+    </div>
+
+    <div class="media" id="video-bar" hidden>
+      <button type="button" id="play">Play</button>
+      <input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="Position in video">
+      <span class="time" id="time">0:00 / 0:00</span>
+      <button type="button" id="stop-media">Close video</button>
+    </div>
+
+    <fieldset class="group effects" id="effects">
+      <legend>Effect</legend>
+      <label><input type="radio" name="effect" value="still"><span>Still</span></label>
+      <label><input type="radio" name="effect" value="ripple" checked><span>Ripple</span></label>
+      <label><input type="radio" name="effect" value="magnetic"><span>Magnetic</span></label>
+      <label><input type="radio" name="effect" value="wind"><span>Wind</span></label>
+      <label><input type="radio" name="effect" value="glitch"><span>Glitch</span></label>
+      <label><input type="radio" name="effect" value="smear"><span>Smear</span></label>
+      <label><input type="radio" name="effect" value="chaos"><span>Chaos</span></label>
+    </fieldset>
+
+    <div class="group settings">
+      <fieldset class="inline" id="charset">
+        <legend>Characters</legend>
+        <label><input type="radio" name="charset" value="letters" checked><span>Letters</span></label>
+        <label><input type="radio" name="charset" value="blocks"><span>Blocks</span></label>
+      </fieldset>
+      <button type="button" class="toggle" id="color" aria-pressed="true">Colour</button>
+      <button type="button" class="toggle" id="drift" aria-pressed="false">Drift</button>
+      <button type="button" class="toggle" id="sound" aria-pressed="false">Sound</button>
+      <label class="detail"><span>Detail</span>
+        <input type="range" id="detail" min="1500" max="16000" step="500" value="10000" aria-describedby="detail-value">
+        <output id="detail-value">10,000</output>
+      </label>
+    </div>
+  </footer>
   <script type="module" src="/src/main.js"></script>
-  <script>
-    // Service Worker Registration
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js')
-          .then((registration) => {
-            console.log('SW registered:', registration.scope);
-          })
-          .catch((error) => {
-            console.log('SW registration failed:', error);
-          });
-      });
-    }
-  </script>
 </body>
 </html>

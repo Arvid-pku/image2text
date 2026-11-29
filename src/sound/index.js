@@ -7,9 +7,10 @@ export class SoundManager {
     this.initialized = false
     this.lastRippleTime = 0
     this.lastSmearTime = 0
+    this.played = 0 // number of sounds started; used by tests
   }
 
-  async init() {
+  init() {
     if (this.initialized) return
 
     this.ctx = new (window.AudioContext || window.webkitAudioContext)()
@@ -41,16 +42,25 @@ export class SoundManager {
     this.initialized = true
   }
 
+  // Must be called from a user gesture (click or key press) so that the
+  // browser allows the audio context to start.
   enable() {
     if (!this.initialized) this.init()
+    if (this.ctx.state === 'suspended') this.ctx.resume()
     this.enabled = true
-    this.masterGain.gain.linearRampToValueAtTime(0.4, this.ctx.currentTime + 2)
+    const g = this.masterGain.gain
+    g.cancelScheduledValues(this.ctx.currentTime)
+    g.setValueAtTime(g.value, this.ctx.currentTime)
+    g.linearRampToValueAtTime(0.4, this.ctx.currentTime + 0.4)
   }
 
   disable() {
     this.enabled = false
     if (this.masterGain) {
-      this.masterGain.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 0.5)
+      const g = this.masterGain.gain
+      g.cancelScheduledValues(this.ctx.currentTime)
+      g.setValueAtTime(g.value, this.ctx.currentTime)
+      g.linearRampToValueAtTime(0, this.ctx.currentTime + 0.3)
     }
   }
 
@@ -61,6 +71,8 @@ export class SoundManager {
     const now = performance.now()
     if (now - this.lastRippleTime < 80) return
     this.lastRippleTime = now
+    this.played++
+    speed = Math.min(speed, 300)
 
     // Layered harmonics for richer water-like sound
     const baseFreq = 180 + speed * 1.5
@@ -100,6 +112,7 @@ export class SoundManager {
 
   playGlitch() {
     if (!this.enabled || !this.ctx) return
+    this.played++
 
     // Layered glitch: filtered noise + pitched crackle
     const bufferSize = this.ctx.sampleRate * 0.15
@@ -164,6 +177,7 @@ export class SoundManager {
 
     const speed = Math.sqrt(dx * dx + dy * dy)
     if (speed < 2) return
+    this.played++
 
     // Smooth sustained tone with pitch bend
     const osc1 = this.ctx.createOscillator()

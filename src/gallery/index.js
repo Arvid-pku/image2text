@@ -1,69 +1,31 @@
+// The images opened in this session, newest last. Each entry keeps the
+// downscaled source canvas so that the grid can be rebuilt at any density.
 export class Gallery {
-  constructor() {
-    this.images = []      // Array of { asciiData, originalFile }
-    this.currentIndex = 0
-    this.maxImages = 8
-    this.transitioning = false
-    this.onNavigate = null
+  constructor(max = 8) {
+    this.items = []
+    this.index = -1
+    this.max = max
   }
 
   get count() {
-    return this.images.length
+    return this.items.length
   }
 
   get current() {
-    return this.images[this.currentIndex] || null
+    return this.items[this.index] || null
   }
 
-  add(asciiData, originalFile) {
-    if (this.images.length >= this.maxImages) {
-      // Remove oldest image
-      this.images.shift()
-      if (this.currentIndex > 0) this.currentIndex--
-    }
-
-    this.images.push({ asciiData, originalFile })
-    this.currentIndex = this.images.length - 1
-
-    return this.currentIndex
+  add(source, name) {
+    if (this.items.length >= this.max) this.items.shift()
+    this.items.push({ source, name })
+    this.index = this.items.length - 1
+    return this.current
   }
 
-  clear() {
-    this.images = []
-    this.currentIndex = 0
-  }
-
-  navigate(direction) {
-    if (this.transitioning || this.images.length <= 1) return false
-
-    const newIndex = direction === 'next'
-      ? (this.currentIndex + 1) % this.images.length
-      : (this.currentIndex - 1 + this.images.length) % this.images.length
-
-    if (newIndex === this.currentIndex) return false
-
-    const oldIndex = this.currentIndex
-    this.currentIndex = newIndex
-
-    if (this.onNavigate) {
-      this.onNavigate(oldIndex, newIndex, direction)
-    }
-
-    return true
-  }
-
-  goTo(index) {
-    if (this.transitioning || index < 0 || index >= this.images.length) return false
-    if (index === this.currentIndex) return false
-
-    const direction = index > this.currentIndex ? 'next' : 'prev'
-    const oldIndex = this.currentIndex
-    this.currentIndex = index
-
-    if (this.onNavigate) {
-      this.onNavigate(oldIndex, index, direction)
-    }
-
-    return true
+  // Move by +1 / -1 with wrap-around. Returns the new item or null.
+  step(delta) {
+    if (this.items.length < 2) return null
+    this.index = (this.index + delta + this.items.length) % this.items.length
+    return this.current
   }
 }

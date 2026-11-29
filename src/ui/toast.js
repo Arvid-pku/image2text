@@ -1,31 +1,21 @@
+// A single line of status text under the art. Errors stay until the next
+// action or until dismissed; plain notices fade after a few seconds.
 export class Toast {
-  constructor() {
-    this.element = document.createElement('div')
-    this.element.className = 'toast'
-    document.getElementById('app').appendChild(this.element)
-
+  constructor(element) {
+    this.element = element
     this.timeout = null
-    this.defaultDuration = 2000
   }
 
-  show(message, duration = this.defaultDuration) {
-    // Clear any existing timeout
-    if (this.timeout) {
-      clearTimeout(this.timeout)
-    }
-
-    // Set message and show
+  show(message, { error = false, duration = 3200 } = {}) {
+    clearTimeout(this.timeout)
     this.element.textContent = message
+    this.element.dataset.kind = error ? 'error' : 'notice'
     this.element.classList.add('visible')
-
-    // Auto-hide after duration
-    this.timeout = setTimeout(() => {
-      this.hide()
-    }, duration)
+    this.timeout = setTimeout(() => this.hide(), error ? 9000 : duration)
   }
 
   hide() {
+    clearTimeout(this.timeout)
     this.element.classList.remove('visible')
-    this.timeout = null
   }
 }
