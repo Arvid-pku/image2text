@@ -155,6 +155,7 @@ export class Renderer {
     let lastAlpha = 1
     const halfW = cw / 2, halfH = ch / 2
     const sc = this.scale
+    const rect = this.ramp.rect
     for (let i = 0; i < n; i++) {
       const g = over[i] >= 0 ? over[i] : glyph[i]
       if (g === 0) continue // the lightest glyph is a space
@@ -166,14 +167,27 @@ export class Renderer {
         if (t <= 0) continue
         if (t < 1) a *= t
       }
+      const r = rect[g]
+      if (r) a *= r
       if (a <= 0.01) continue
       if (a !== lastAlpha) { ctx.globalAlpha = a; lastAlpha = a }
       if (colorMode) {
         const fs = fill[i]
         if (fs !== lastFill) { ctx.fillStyle = fs; lastFill = fs }
       }
+      const row = (i - col) / cols
+      if (r) {
+        // Block step: a rectangle snapped to device pixels so that
+        // neighbouring cells tile with no seam at any pixel ratio.
+        const x0 = Math.round((col * cw + ox[i]) * scale)
+        const x1 = Math.round(((col + 1) * cw + ox[i]) * scale)
+        const y0 = Math.round((row * ch + oy[i]) * scale)
+        const y1 = Math.round(((row + 1) * ch + oy[i]) * scale)
+        ctx.fillRect(x0 / scale, y0 / scale, (x1 - x0) / scale, (y1 - y0) / scale)
+        continue
+      }
       const x = col * cw + halfW + ox[i]
-      const y = ((i - col) / cols) * ch + halfH + oy[i]
+      const y = row * ch + halfH + oy[i]
       const s = sc[i]
       if (s !== 1) {
         ctx.setTransform(scale * s, 0, 0, scale * s, x * scale, y * scale)

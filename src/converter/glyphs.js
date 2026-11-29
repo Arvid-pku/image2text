@@ -13,14 +13,19 @@ const CANDIDATES = {
   // '_' and '-' are left out: they put all their ink on one line of the cell
   // and draw stripes across flat areas.
   letters: ' .\'`^",:;Il!i><~+?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$',
-  // Shade and block elements plus light punctuation for the bright end.
-  // IBM Plex Mono has no block elements, so these come from the fallback font.
-  blocks: ' .·:;+=*░▒▓█'
+  // Light punctuation for the bright end of the block ramp.
+  blocks: ' .·:;+=*'
 }
+
+// Shade blocks are drawn as filled cell rectangles with this ink coverage
+// instead of as font glyphs: font block glyphs do not fill the line height,
+// which left white stripes between rows, and IBM Plex Mono has none anyway.
+// The character is what the text export writes for that step.
+const BLOCK_RECTS = [['░', 0.2], ['░', 0.35], ['▒', 0.5], ['▓', 0.65], ['▓', 0.8], ['█', 1]]
 
 // Number of glyphs kept in each ramp. Glyphs closer in coverage than this
 // add nothing visible and only make the art noisier.
-const RAMP_SIZE = { letters: 20, blocks: 10 }
+const RAMP_SIZE = { letters: 20, blocks: 12 }
 
 const ramps = {}
 let cellAspect = 0.5 // advance width / line height, measured below
@@ -72,6 +77,9 @@ function buildRamp(name) {
   const chars = [...CANDIDATES[name]]
   const { result, aspect } = measureCoverage(chars)
   if (name === 'letters') cellAspect = aspect
+  if (name === 'blocks') {
+    for (const [char, coverage] of BLOCK_RECTS) result.push({ char, coverage, rect: coverage })
+  }
 
   result.sort((a, b) => a.coverage - b.coverage)
   const max = result[result.length - 1].coverage || 1
@@ -112,6 +120,8 @@ function buildRamp(name) {
     name,
     chars: picked.map(g => g.char),
     light: picked.map(g => g.light),
+    // Ink coverage of a solid rectangle for block steps, 0 for font glyphs.
+    rect: Float32Array.from(picked, g => g.rect || 0),
     lut
   }
 }
