@@ -122,14 +122,15 @@ function showError(err) {
 
 // ---------------------------------------------------------------- images
 
-// Character count at which the picture, fitted to the stage, gets cells about
-// 8 CSS px tall: small enough for detail, large enough to read as letters.
+// Character count at which the picture, fitted to the stage, gets cells of a
+// target height: about 8 CSS px for letters (small enough for detail, large
+// enough to read as letters), 6 px for blocks, which need not be legible.
 function suggestDensity(srcW, srcH) {
   const aspect = getCellAspect()
   const cs = getComputedStyle(stage)
   const w = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
   const h = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)
-  const cellH = 8
+  const cellH = currentCharset() === 'blocks' ? 6 : 8
   let rows = h / cellH
   let cols = rows * (srcW / srcH) / aspect
   if (cols * cellH * aspect > w) {
@@ -137,6 +138,10 @@ function suggestDensity(srcW, srcH) {
     rows = cols * (srcH / srcW) * aspect
   }
   return Math.max(1500, Math.min(16000, Math.round((rows * cols) / 500) * 500))
+}
+
+function currentCharset() {
+  return document.querySelector('input[name="charset"]:checked').value
 }
 
 function setDensity(value) {
@@ -391,6 +396,12 @@ document.querySelectorAll('input[name="effect"]').forEach(input => {
 document.querySelectorAll('input[name="charset"]').forEach(input => {
   input.addEventListener('change', () => {
     renderer.setRamp(getRamp(input.value))
+    // Until the visitor sets Detail, follow the default for this character set.
+    const item = gallery.current
+    if (!state.detailTouched && state.media === 'image' && item) {
+      setDensity(suggestDensity(item.source.width, item.source.height))
+      regridImage()
+    }
   })
 })
 
@@ -418,6 +429,7 @@ $('sound').addEventListener('click', () => {
 
 let detailTimer = null
 $('detail').addEventListener('input', e => {
+  state.detailTouched = true
   setDensity(+e.target.value)
   clearTimeout(detailTimer)
   detailTimer = setTimeout(() => {
@@ -675,7 +687,7 @@ async function start() {
     ])
   } catch { /* measure with the fallback font */ }
   initGlyphs()
-  renderer.setRamp(getRamp('letters'))
+  renderer.setRamp(getRamp(currentCharset()))
 
 
   if (reducedMotion.matches) {

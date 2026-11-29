@@ -16,8 +16,8 @@ Live: https://arvid-pku.github.io/image2text/
   Wind (follows your movement), Glitch (click to scramble), Smear (drag like wet
   paint) and Chaos (several at once). With reduced motion set in the system,
   the page starts in Still.
-- **Characters** switches between letters and block shades; **Detail** sets the
-  number of characters (1,500 to 16,000); **Colour**, **Drift** (characters wander
+- **Characters** switches between block shades (the default, in colour) and
+  letters; **Detail** sets the number of characters (1,500 to 16,000); **Colour**, **Drift** (characters wander
   when left alone) and **Sound** are on/off.
 - Several images form a gallery: Previous / Next, or the arrow keys.
 - For video: Space plays and pauses, the arrow keys jump 5 seconds.
@@ -31,12 +31,15 @@ Live: https://arvid-pku.github.io/image2text/
    (area averaging, no nearest-neighbour sampling).
 2. Each character cell is the mean of 2 x 4 sub-samples, averaged in linear
    light; its lightness is CIE L*.
-3. Auto-levels stretches the 1st to 99th percentile, and a mild unsharp mask
-   keeps edges such as eyes and outlines readable.
+3. The tone curve blends an auto-levels stretch (1st to 99th percentile) with a
+   clipped histogram equalisation, so light mid-tones such as skin on a snowy
+   background keep visible glyphs; an unsharp mask keeps edges such as eyes and
+   outlines readable. Nearly flat pictures are left unstretched.
 4. The glyph ramp is measured at start-up: every candidate glyph is rendered in
    IBM Plex Mono and its ink coverage counted, so the ramp is ordered by real
-   density for the font in use. Cells are as wide and tall as the font's
-   character box, so the picture keeps its aspect ratio.
+   density for the font in use. Block shades are drawn as rectangles snapped to
+   device pixels, so they tile without gaps. Cells are as wide and tall as the
+   font's character box, so the picture keeps its aspect ratio.
 5. The grid depends only on the image and the Detail setting, not on the
    screen's pixel density; the canvas is drawn at devicePixelRatio for sharp
    text.
