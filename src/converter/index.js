@@ -13,6 +13,10 @@ export const MAX_PIXELS = 100e6
 const SOURCE_MAX_SIDE = 2048
 
 const INK_DARKEN = 0.6
+// Share of histogram equalisation in the tone curve, and its clip limit
+// (multiples of the mean bin count).
+const EQ_MIX = 0.85
+const EQ_CLIP = 3
 
 const LINEAR = new Float32Array(256)
 for (let i = 0; i < 256; i++) LINEAR[i] = srgbToLinear(i)
@@ -161,6 +165,7 @@ export function convert(src, srcW, srcH, cols, rows, opts = {}) {
   // Auto-levels: stretch the 1st..99th percentile of lightness to the full
   // ramp, with the gain capped so that flat images are not blown up.
   let lo = 0, hi = 1
+  let flat = false
   if (opts.autoLevels !== false) {
     let acc = 0
     let p1 = 0, p99 = 255
@@ -173,11 +178,12 @@ export function convert(src, srcW, srcH, cols, rows, opts = {}) {
     }
     lo = p1 / 255
     hi = p99 / 255
-    const minRange = 1 / 2.5
-    if (hi - lo < minRange) {
-      const mid = (hi + lo) / 2
-      lo = Math.max(0, mid - minRange / 2)
-      hi = Math.min(1, lo + minRange)
+    // A nearly flat picture (one colour, fog) is not stretched or equalised:
+    // a solid dark image should stay dark, not become mid-grey.
+    flat = hi - lo < 0.25
+    if (flat) {
+      lo = 0
+      hi = 1
     }
     if (opts.levels) {
       const k = opts.smooth ?? 0.15
@@ -188,18 +194,54 @@ export function convert(src, srcW, srcH, cols, rows, opts = {}) {
     }
   }
 
-  // Local contrast (unsharp mask on lightness). At a few thousand cells most
-  // of the picture's structure is in edges such as eyes, lips and outlines;
-  // boosting the difference to the neighbourhood keeps them readable.
-  const amount = opts.detail ?? 0.6
-  const blur = amount > 0 ? boxBlur(light, cols, rows, Math.max(2, Math.round(cols / 32))) : light
-  const level = new Uint8Array(n)
+  // Clipped histogram equalisation, blended with the global stretch. On a
+  // high-key picture (snow, a white wall) the stretch alone pushes skin and
+  // other light mid-tones into the last steps of the ramp, which are dots and
+  // spaces; equalisation gives those tones more glyph steps. The clip keeps a
+  // large flat area from taking over the ramp. Both mappings are monotonic,
+  // so a gradient stays a gradient.
+  const clipped = new Float32Array(256)
+  const limit = Math.max(1, (n / 256) * EQ_CLIP)
+  let excess = 0
+  for (let v = 0; v < 256; v++) {
+    clipped[v] = Math.min(hist[v], limit)
+    excess += hist[v] - clipped[v]
+  }
+  const cdf = new Float32Array(256)
+  let cum = 0
+  const total = n
+  for (let v = 0; v < 256; v++) {
+    const h = clipped[v] + excess / 256
+    cdf[v] = (cum + h / 2) / total
+    cum += h
+  }
+  if (opts.levels) {
+    // Video: move the equalisation curve slowly as well.
+    const k = opts.smooth ?? 0.15
+    if (opts.levels.cdf) {
+      for (let v = 0; v < 256; v++) cdf[v] = opts.levels.cdf[v] + (cdf[v] - opts.levels.cdf[v]) * k
+    }
+    opts.levels.cdf = cdf
+  }
+
+  const mix = flat || opts.autoLevels === false ? 0 : EQ_MIX
+  const mapped = new Float32Array(n)
   const scale = 1 / Math.max(1e-3, hi - lo)
   for (let i = 0; i < n; i++) {
-    let v = (light[i] - lo) * scale
-    v += amount * (v - (blur[i] - lo) * scale)
-    v = Math.max(0, Math.min(1, v))
-    level[i] = Math.round(v * 255)
+    const g = Math.max(0, Math.min(1, (light[i] - lo) * scale))
+    const e = cdf[Math.min(255, Math.round(light[i] * 255))]
+    mapped[i] = (1 - mix) * g + mix * e
+  }
+
+  // Local contrast (unsharp mask). At a few thousand cells most of the
+  // picture's structure is in edges such as eyes, lips and outlines;
+  // boosting the difference to the neighbourhood keeps them readable.
+  const amount = opts.detail ?? 1
+  const blur = amount > 0 ? boxBlur(mapped, cols, rows, Math.max(2, Math.round(cols / 32))) : mapped
+  const level = new Uint8Array(n)
+  for (let i = 0; i < n; i++) {
+    const v = mapped[i] + amount * (mapped[i] - blur[i])
+    level[i] = Math.round(Math.max(0, Math.min(1, v)) * 255)
   }
 
   return { cols, rows, level, rgb, lo, hi, sampler: sample }
